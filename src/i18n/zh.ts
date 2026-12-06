@@ -89,6 +89,8 @@ export const zh = {
   copyFailed: '复制失败，请长按或选中文本后复制',
   send: '发送',
   editMessage: '编辑消息',
+  editInputTitle: '修改输入',
+  editCancel: '取消编辑',
   regenerate: '重新生成',
   continueGenerating: '继续生成',
   changeApiKey: '更换 API Key',

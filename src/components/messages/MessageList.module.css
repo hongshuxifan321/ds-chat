@@ -39,8 +39,19 @@
 }
 
 .column {
+  position: relative;
   width: calc(var(--message-list-max-width) - 2 * var(--message-list-padding-horizontal));
   max-width: calc(100% - 40px);
   margin: 0 auto;
   padding-bottom: 24px;
+}
+
+/* 编辑已发送的提问时压在消息流上的遮罩：只有被编辑的那条在它上面 */
+.editVeil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--dsw-alias-bg-base);
+  opacity: 0.74;
+  pointer-events: none;
 }

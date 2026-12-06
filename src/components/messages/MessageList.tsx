@@ -6,6 +6,7 @@ import {
   type MessageVersions,
 } from '../../services/chat/branches.js'
 import { selectMessageVersion } from '../../services/chat/store.js'
+import { useEditDraft } from '../../services/chat/editDraft.js'
 import type { Session } from '../../services/chat/types.js'
 import { closeSearchPanel } from '../search/searchPanelState.js'
 import { AssistantMessage } from './AssistantMessage.js'
@@ -209,6 +210,22 @@ export const MessageList = ({
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
+  /** 正在编辑的提问：它自己抬到遮罩之上，其余消息压暗 */
+  const editingId = useEditDraft((state) =>
+    state.target?.sessionId === session.id ? state.target.messageId : null
+  )
+
+  // 进入编辑时把被编辑的那条留在视口内：手机上键盘弹起会挤掉下半屏
+  useEffect(() => {
+    if (!editingId) {
+      return
+    }
+    const element = scrollRef.current
+    const target = element?.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(editingId)}"]`
+    )
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [editingId])
   return (
     <ScrollToBottomContext.Provider value={scrollToBottom}>
       <MessageToolsContext.Provider value={tools}>
@@ -216,6 +233,7 @@ export const MessageList = ({
           <div ref={isMobile ? undefined : setScrollElement} className={styles.container}>
             <div ref={isMobile ? setScrollElement : undefined} className={styles.scroll}>
               <div ref={contentRef} className={styles.column}>
+                {editingId ? <div className={styles.editVeil} aria-hidden /> : null}
                 {messages.map((message, index) =>
                   message.role === 'user' ? (
                     <UserMessage
@@ -226,6 +244,7 @@ export const MessageList = ({
                       isFirst={index === 0}
                       isLast={index === lastIndex || index === lastIndex - 1}
                       busy={streaming}
+                      editing={message.id === editingId}
                       versions={versions.get(message.id) ?? EMPTY_VERSIONS}
                       onSelectVersion={selectVersion}
                     />

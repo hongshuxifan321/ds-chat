@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  IconCloseOutline16,
   IconGlobeLanguageOutline14,
   IconPaperclipOutline16,
   IconSendOutline16,
@@ -9,7 +10,19 @@ import {
 } from '../base/icons.js'
 import { setSearch, setThinking, useSettings } from '../../services/settings.js'
 import { useCoarsePointer, useIsMobile } from '../../app/viewport.js'
-import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
+import { editMessage, sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
+import {
+  addEditFiles,
+  cancelEdit,
+  cropEditKept,
+  prepareEdit,
+  removeEditAdded,
+  removeEditKept,
+  replaceEditAdded,
+  retryEditAdded,
+  setEditText,
+  useEditDraft,
+} from '../../services/chat/editDraft.js'
 import {
   addDraftFiles,
   EMPTY_DRAFT,
@@ -22,6 +35,7 @@ import {
   useDrafts,
 } from '../../services/chat/drafts.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
+import { loadFile } from '../../services/chat/db.js'
 import { IconButton } from '../base/IconButton.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
@@ -29,6 +43,7 @@ import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
+import { EditKeptAttachments } from './EditKeptAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
@@ -49,6 +64,14 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
   const setText = (value: string) => setDraftText(sessionId, value)
+  // 编辑已发送的提问：编辑器借用同一块输入区，文字与附件独立于草稿
+  const editing = useEditDraft((state) => state.target?.sessionId === sessionId)
+  const editText = useEditDraft((state) => state.text)
+  const editKept = useEditDraft((state) => state.kept)
+  const editAdded = useEditDraft((state) => state.added)
+  const value = editing ? editText : text
+  const changeText = editing ? setEditText : setText
+  const editReady = useUploads(() => prepareEdit() !== null)
   const draftReady = useUploads((state) => prepareDraftMessage(draft, state.tasks) !== null)
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
@@ -62,7 +85,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     sessionId === null ? undefined : state.sessionCache[sessionId]
   )
   // 上下文占用：以最近一轮服务端返回的用量为基准，加上草稿的估算
-  const usage = useMemo(() => getContextUsage(session, text), [session, text])
+  const usage = useMemo(() => getContextUsage(session, value), [session, value])
   const [explain, setExplain] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -89,42 +112,88 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
       return
     }
-    const error = addDraftFiles(sessionId, files, useSettings.getState().apiKey ?? '')
+    const apiKey = useSettings.getState().apiKey ?? ''
+    const error = editing ? addEditFiles(files, apiKey) : addDraftFiles(sessionId, files, apiKey)
     if (error) {
       showToast(error)
     }
   }
   const retryFile = useCallback(
     (id: string) => {
-      if (!useChatStore.getState().importingHistory && ensureApiKey()) {
-        retryDraftAttachment(sessionId, id, useSettings.getState().apiKey ?? '')
+      if (useChatStore.getState().importingHistory || !ensureApiKey()) {
+        return
+      }
+      const apiKey = useSettings.getState().apiKey ?? ''
+      if (editing) {
+        retryEditAdded(id, apiKey)
+      } else {
+        retryDraftAttachment(sessionId, id, apiKey)
       }
     },
-    [sessionId]
+    [editing, sessionId]
   )
   const removeFile = useCallback(
     (id: string) => {
-      if (!useChatStore.getState().importingHistory) {
+      if (useChatStore.getState().importingHistory) {
+        return
+      }
+      if (editing) {
+        removeEditAdded(id)
+      } else {
         removeDraftAttachment(sessionId, id)
       }
     },
-    [sessionId]
+    [editing, sessionId]
   )
-  // 正在裁剪的附件：弹层里拿的是快照，确认时按 id 回草稿里替换。
+  const removeKept = useCallback(
+    (id: string) => {
+      if (!useChatStore.getState().importingHistory) {
+        removeEditKept(id)
+      }
+    },
+    []
+  )
+  // 正在裁剪的附件：弹层里拿的是快照，确认时按 id 回草稿（或编辑态）里替换。
   // 弹层的图源在这里自建、在这里释放，不再依赖草稿上的预览字段。
-  const [cropping, setCropping] = useState<{ id: string; file: File; url: string } | null>(null)
+  const [cropping, setCropping] = useState<{
+    id: string
+    file: File
+    url: string
+    source: 'draft' | 'added' | 'kept'
+  } | null>(null)
   const cropFile = useCallback(
     (id: string) => {
       if (useChatStore.getState().importingHistory) {
         return
       }
-      const target = getDraft(sessionId).attachments.find((item) => item.id === id)
-      if (target) {
-        setCropping({ id, file: target.file, url: URL.createObjectURL(target.file) })
+      const source = getDraft(sessionId).attachments.find((item) => item.id === id)
+      if (source) {
+        setCropping({ id, file: source.file, url: URL.createObjectURL(source.file), source: 'draft' })
       }
     },
     [sessionId]
   )
+  // 编辑态新加的附件：本地有 File，直接进已有的裁剪弹层
+  const openAddedCrop = useCallback((id: string) => {
+    const item = useEditDraft.getState().added.find((entry) => entry.id === id)
+    if (item) {
+      setCropping({ id, file: item.file, url: URL.createObjectURL(item.file), source: 'added' })
+    }
+  }, [])
+  // 编辑态保留的原附件：只有 id，先把原件从 IndexedDB 读成 File 再裁剪
+  const openKeptCrop = useCallback((id: string) => {
+    const item = useEditDraft.getState().kept.find((entry) => entry.id === id)
+    if (!item) {
+      return
+    }
+    void loadFile(id).then((blob) => {
+      if (!blob) {
+        return
+      }
+      const file = new File([blob], item.name, { type: item.mimeType || blob.type })
+      setCropping({ id, file, url: URL.createObjectURL(file), source: 'kept' })
+    })
+  }, [])
   // 换图或关掉弹层时释放上一张图的 object URL
   useEffect(() => {
     const url = cropping?.url
@@ -137,7 +206,14 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const confirmCrop = useCallback(
     (cropped: File) => {
       if (cropping) {
-        replaceDraftAttachment(sessionId, cropping.id, cropped, useSettings.getState().apiKey ?? '')
+        const apiKey = useSettings.getState().apiKey ?? ''
+        if (cropping.source === 'draft') {
+          replaceDraftAttachment(sessionId, cropping.id, cropped, apiKey)
+        } else if (cropping.source === 'added') {
+          replaceEditAdded(cropping.id, cropped, apiKey)
+        } else {
+          cropEditKept(cropping.id, cropped, apiKey)
+        }
       }
       setCropping(null)
     },
@@ -145,13 +221,34 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   )
   const dragging = useFileDrop(acceptFiles)
 
+  // 进入编辑时把焦点交给输入框（手机上同时拉起键盘）；离开会话则丢弃这次编辑
+  useEffect(() => {
+    if (editing) {
+      textareaRef.current?.focus({ preventScroll: true })
+    }
+  }, [editing])
+  useEffect(
+    () => () => {
+      if (useEditDraft.getState().target?.sessionId === sessionId) {
+        cancelEdit()
+      }
+    },
+    [sessionId]
+  )
+
   /** 转写结果插入到光标处，并把光标移到插入内容之后 */
   const voice = useVoiceInput((transcript) => {
     const textarea = textareaRef.current
-    const current = getDraft(sessionId).text
+    const editingNow = useEditDraft.getState().target?.sessionId === sessionId
+    const current = editingNow ? useEditDraft.getState().text : getDraft(sessionId).text
     const start = textarea?.selectionStart ?? current.length
     const end = textarea?.selectionEnd ?? current.length
-    setText(current.slice(0, start) + transcript + current.slice(end))
+    const next = current.slice(0, start) + transcript + current.slice(end)
+    if (editingNow) {
+      setEditText(next)
+    } else {
+      setDraftText(sessionId, next)
+    }
     requestAnimationFrame(() => {
       textarea?.focus({ preventScroll: true })
       textarea?.setSelectionRange(start + transcript.length, start + transcript.length)
@@ -174,17 +271,38 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const recording = voice.status === 'recording'
 
   // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
-  const canSend = !importingHistory && !streaming && voice.status === 'idle' && draftReady
+  const canSend =
+    !importingHistory && !streaming && voice.status === 'idle' && (editing ? editReady : draftReady)
 
   const send = () => {
-    if (
-      useChatStore.getState().importingHistory ||
-      voice.status !== 'idle' ||
-      !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks)
-    ) {
+    if (useChatStore.getState().importingHistory || voice.status !== 'idle') {
       return
     }
-    // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
+    if (editing) {
+      const target = useEditDraft.getState().target
+      const prepared = prepareEdit()
+      if (!target || target.sessionId !== sessionId || !prepared) {
+        return
+      }
+      // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的状态。
+      if (
+        !ensureApiKey() ||
+        !editMessage(sessionId, target.messageId, prepared.text, prepared.files, prepared.blobs)
+      ) {
+        return
+      }
+      cancelEdit()
+      stopReadAloud()
+      if (isMobile) {
+        textareaRef.current?.blur()
+      } else {
+        textareaRef.current?.focus()
+      }
+      return
+    }
+    if (!prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks)) {
+      return
+    }
     if (!ensureApiKey() || !sendMessage(sessionId)) {
       return
     }
@@ -205,24 +323,40 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         }
       }}
     >
+      {editing ? (
+        <div className={styles.editHeader}>
+          <span className={styles.editTitle}>{t('editInputTitle')}</span>
+          <button
+            type="button"
+            className={styles.editClose}
+            aria-label={t('editCancel')}
+            onClick={cancelEdit}
+          >
+            <IconCloseOutline16 />
+          </button>
+        </div>
+      ) : null}
+      {editing ? (
+        <EditKeptAttachments items={editKept} onRemove={removeKept} onOpen={openKeptCrop} />
+      ) : null}
       <DraftAttachments
-        items={attachments}
+        items={editing ? editAdded : attachments}
         onRetry={retryFile}
         onRemove={removeFile}
-        onCrop={cropFile}
+        onCrop={editing ? openAddedCrop : cropFile}
       />
       <ContextNotice sessionId={sessionId} usage={usage} onExplain={() => setExplain(true)} />
       <div className={styles.textareaWrapper}>
         <textarea
           ref={textareaRef}
           className={clsx(styles.textarea, recording && isMobile && styles.textareaHidden)}
-          placeholder={t('chatInputPlaceholderChat')}
+          placeholder={editing ? '' : t('chatInputPlaceholderChat')}
           rows={2}
-          // 移动端不自动聚焦，避免一打开就弹出键盘
+          // 移动端不自动聚焦，避免一打开就弹出键盘；进入编辑时由上面的 effect 聚焦
           autoFocus={!isMobile}
           disabled={importingHistory}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
+          value={value}
+          onChange={(event) => changeText(event.target.value)}
           onMouseDown={(event) => {
             // 首次点击时手动聚焦，避免 Safari 把整个页面滚到输入框位置。
             if (isMobile && event.button === 0 && document.activeElement !== event.currentTarget) {
@@ -231,6 +365,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
           onKeyDown={(event) => {
+            if (event.key === 'Escape' && editing) {
+              event.preventDefault()
+              cancelEdit()
+              return
+            }
             // 手机软键盘的回车键要换行，发送交给发送按钮；只有实体键盘才回车发送。
             if (
               event.key === 'Enter' &&
@@ -252,7 +391,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         />
         {recording && isMobile ? <Spectrum getAnalyser={voice.getAnalyser} /> : null}
         <div className={styles.mirror} aria-hidden>
-          {`${text}\n`}
+          {`${value}\n`}
         </div>
       </div>
       <div className={styles.functionRow}>

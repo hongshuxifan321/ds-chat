@@ -10,8 +10,8 @@
 ```
 DS-Chat/
 ├── AGENTS.md        本文件
-├── README.md        对外说明（英文）
-├── README.zh-CN.md  对外说明（中文）
+├── README.md        对外说明（中文，主版本）
+├── README.en.md     对外说明（英文）
 ├── src/             应用源码（React + rspack）
 ├── public/          PWA 资源：manifest、sw.js、图标
 ├── scripts/         图标生成、本地预览服务器

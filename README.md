@@ -1,34 +1,34 @@
 # DS Chat
 
-English | [简体中文](README.zh-CN.md)
+[English](README.en.md) | 简体中文
 
-> **A fork of [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) turned into an installable PWA. This is not an official DeepSeek product and is not affiliated with DeepSeek.** The original project is MIT licensed, copyright DeepSeek; see [LICENSE](LICENSE).
+> **这是 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的派生分支，改成了可安装的 PWA，非 DeepSeek 官方产品，与深度求索无关。** 原项目 MIT 许可，版权归 DeepSeek，许可证原文见 [LICENSE](LICENSE)。
 >
-> - Usage: open the page → Settings → enter your own DeepSeek API Key. Settings walks you through creating a key, topping up, and pasting it back.
-> - Note: the key is stored in the browser's `localStorage` and the page is hosted from a public repository. Do not use a key for your main account, and judge tampering and phishing risk yourself.
-> - Limitation: GitHub Pages is unreliable from mainland China; mirror it on Cloudflare Pages if needed.
+> - 使用：打开页面 → 设置 → 填自己的 DeepSeek API Key。设置页里有「创建 Key → 充值 → 回填」三步引导。
+> - 注意：Key 存在浏览器 `localStorage`，页面由公共仓库托管，请勿使用主账号的 Key，请自行评估篡改与钓鱼风险。
+> - 限制：GitHub Pages 在中国大陆访问不稳定，必要时用 Cloudflare Pages 再挂一份。
 
-A DeepSeek chat client that runs on your own API key. No application backend: the browser calls the DeepSeek API directly, and your key, conversations, and attachments stay in the local browser.
+自带 API Key 的 DeepSeek 对话客户端。无需应用后端，浏览器直接请求 DeepSeek API；Key、会话和附件都留在本机浏览器，不经过任何第三方服务器。
 
-Live: <https://hongshuxifan321.github.io/ds-chat/>
+在线地址：<https://hongshuxifan321.github.io/ds-chat/>
 
-HTTPS is required to install it to the home screen and open it offline; over HTTP it behaves as an ordinary web page. You can also run `pnpm build` and deploy `dist/` to any static host, or open `dist/index.html` directly (the browser must allow storage on `file://` pages and the API service must permit those cross-origin requests).
+需要 HTTPS 才能“添加到主屏幕”并离线打开，用 HTTP 打开时只能当普通网页使用。也可以 `pnpm build` 后把 `dist/` 部署到任意静态服务器，或直接打开 `dist/index.html`（需浏览器允许 `file://` 页面使用存储，且 API 服务允许其跨域请求）。
 
-## Differences from upstream
+## 与上游的差别
 
-- Adds `manifest.json`, a service worker, and icons: installable to the desktop or home screen, with an offline shell; chat requests always go straight to the API and are never cached.
-- Settings gains a create-key → top-up → paste-back walkthrough, a guide for exporting history from the official app, and a more forgiving history import: a broken conversation is skipped instead of failing the whole archive, a folder left behind by automatic extraction can be imported too, and progress is reported by sessions, attachments, and commit.
-- Pinned chats get their own group at the top of the sidebar; the menu on each chat pins or unpins it. Pinning is kept on export and restored on import.
-- A balance card at the bottom of the sidebar shows the account balance and bonus credit with a top-up link. It stays hidden until a key is set, keeps the amount in memory only, and refreshes after each reply.
-- Above the balance card, a notice card opens a panel covering how the site is built, where conversations and the key live, how billing works, what the app can do, known problems, features deliberately left out, and how to reach the author; an unread dot clears when the panel is opened, and the bottom of the panel downloads a tutorial PDF (replace `public/notice/tutorial.pdf` to update it — a same-named file is served fresh).
-- An outline pill above the composer opens a list of every question in the chat — five rows at a time, the rest scrolls — and the question you are reading is highlighted in blue; tap any row to jump to it. Next to it, a round jump-to-bottom button appears once you scroll up and returns you to the latest reply. Desktop and touch devices share the same click interaction.
-- The chat menu gains **Export as web page**: one conversation becomes a self-contained `.html` that looks like the app itself — it captures the conversation as actually rendered and inlines the stylesheet the page is using, so bubbles, type, code blocks, math and diagrams match, minus the buttons. Only questions and answers are written, and it opens without a network or this app.
-- On touch devices Enter inserts a newline instead of sending.
-- Branding, title, theme colour, and icons are DS Chat; the chat protocol is left as upstream.
+- 加了 `manifest.json`、service worker 和图标：可安装到桌面/主屏，离线时能打开界面外壳；对话请求一律直连 API，不写入缓存。
+- 设置页加了「创建 API Key → 充值 → 回填」三步引导、从官方 App 导出历史对话的教程，以及更宽容的历史导入：单个会话结构损坏只跳过它、不拖垮整次导入；系统自动解压留下的文件夹也能直接选；进度按「会话 → 附件 → 提交」三段显示。
+- 侧边栏支持会话置顶：置顶的会话单独成组排在最前，菜单里可置顶或取消；导出时写入置顶状态，导入时恢复。
+- 侧边栏底部加了余额卡：显示账户余额与赠金，旁边可去充值。未填 Key 时不显示，金额只存内存，每轮回答结束后自动补刷。
+- 侧边栏余额卡上方加了公告栏：讲清网页怎么实现、对话和 Key 存在哪、关于钱、现有功能、暂时治不好的问题、暂不加入的功能，以及作者联系方式；未读时有小红点，点「去阅读」消掉；底部可下载教程 PDF（换 `public/notice/tutorial.pdf` 即更新，同名文件会被立即取到新的）。
+- 输入框上方加了「目录」胶囊：点开列出这条对话的全部提问，默认露出 5 条、其余上下滚动；当前读到的那条标蓝，点任意一条就滚过去。桌面和手机用同一套点击交互（手机上轻点即可）。旁边还有「回到底部」圆钮：往上翻看旧消息时出现，点一下回到最新。
+- 会话菜单里加了「导出为网页」：把单条对话导成一个自包含的 `.html`。做法是抓界面里真实渲染的那一份 DOM、再把页面正在用的整份样式表内联，所以打开后的观感和界面一致（气泡、字号、代码块、公式、图表都在，只是没有按钮）；只导出提问与回答，思考过程不写入，打开时不需要网络也不需要本应用。
+- 触屏设备上回车改为换行，不再直接发送。
+- 品牌、标题、主题色和图标换成 DS Chat；对话协议保持上游原样。
 
-## Getting started
+## 运行
 
-Install Node.js 22.12+ and pnpm, then run:
+准备 Node.js 22.12+ 和 pnpm：
 
 ```sh
 git clone https://github.com/hongshuxifan321/ds-chat.git
@@ -37,63 +37,63 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:8090.
+打开 http://localhost:8090 。
 
-To build the static site:
+生成静态产物：
 
 ```sh
 pnpm build
 ```
 
-The output is written to `dist/`. Deploy it to a static web server or open `dist/index.html` directly. Opening the file directly requires browser support for storage on `file://` pages and an API service that permits their cross-origin requests.
+产物位于 `dist/`，可部署到静态服务器，也可直接打开 `dist/index.html`。直接打开时，浏览器和 API 服务需允许 `file://` 页面的存储与跨域请求。
 
-## Features
+## 功能
 
-- Multiple conversations with automatic titles, renaming, and deletion; edit prompts, regenerate replies, and switch between message branches.
-- Streaming replies, deep thinking, smart search, link reading, and source citations; stop generation or continue eligible replies.
-- Upload, paste, or drag and drop attachments; use voice input and read replies aloud. A live audio spectrum appears in the first row of the input area while recording on mobile.
-- Markdown, syntax highlighting, KaTeX math, and Mermaid diagrams.
-- Question outline: an outline pill above the composer jumps to any question in the chat, and a round button jumps back to the latest reply.
-- Export as web page: a single conversation becomes a self-contained HTML file that keeps the app's own look and reads offline; print to PDF through the browser if you need one.
-- Simplified Chinese and English, light and dark themes, mobile layouts, location settings, and chat history import and export.
+- 多会话、自动标题、重命名与删除；编辑提问、重新生成和切换消息分支。
+- 流式回答、深度思考、智能搜索、链接阅读与来源引用；支持停止和符合条件的继续生成。
+- 附件上传、粘贴与拖拽，语音输入和回复朗读；移动端录音时输入框首行显示实时频谱。
+- Markdown、代码高亮、KaTeX 公式和 Mermaid 图表。
+- 提问目录：输入框上方的「目录」胶囊，点开跳到任意一条提问；旁边「回到底部」圆钮一键回到最新。
+- 导出为网页：单条对话导成自包含的 HTML 文件，离线可读；要 PDF 就用浏览器打印。
+- 简体中文与英文、浅色与深色主题、移动端布局、位置设置、历史导入导出。
 
-## Data and storage
+## 数据
 
-Your API key and settings are stored in the browser's localStorage. Conversations and original attachments are stored in IndexedDB. Local data is isolated by browser profile and site origin. Sending messages, uploading attachments, and using speech features sends the relevant content to the configured API service.
+API Key 和设置保存在浏览器 localStorage，会话及附件原件保存在 IndexedDB，本地数据按浏览器用户配置和站点源（origin）隔离。发送对话、上传附件和使用语音功能时，相应内容会提交给配置的 API 服务。
 
-The API decodes images only as JPEG, PNG, GIF, and WebP. Other formats such as svg, tiff, and avif are sent as ordinary files; an image the service explicitly rejects is skipped with a notice instead of breaking every later turn in that conversation.
+服务端只对 JPEG、PNG、GIF、WebP 做图片解码。svg、tiff、avif 等格式按普通文件发送；服务端明确拒绝的图片会被跳过并在对话里提示，不会让这个会话之后的提问一起失败。
 
-History import and export in Settings use ZIP archives. Importing replaces all local conversations and attachments after confirmation and successful validation. An archive with partly malformed conversations still imports: the unreadable ones are skipped and reported while the rest replace local data; only archive-level problems (format version, missing index, corrupt ZIP) abort the whole import. On phones and macOS the download is often extracted automatically, so picking the extracted folder works as well. Exports include conversations and locally available original images, but exclude API keys, settings, and original non-image attachments. See the [history import/export documentation (Chinese)](src/services/chat/history/README.md) for the archive format and preservation details.
+设置中的历史导入导出使用 ZIP 格式。导入会在确认并校验成功后替换全部本地会话和附件；归档里部分会话结构损坏时仍然导入——坏会话被跳过并计入提示，其余照常替换本地数据，只有归档级问题（格式版本、索引缺失、ZIP 损坏）才让整次导入失败。手机和 macOS 常在下载时自动解开压缩包，直接选解压出来的文件夹也可以。导出包含会话与本地可用的图片原件，不包含 API Key、设置或非图片附件原件。格式与保留范围见[历史导入导出](src/services/chat/history/README.md)。
 
-Settings → Data → Delete all chats clears all local conversations, original attachments, and unsent drafts after confirmation. It stops ongoing replies and returns to a new chat. Your API key and settings are preserved; files already uploaded to the API service are not deleted.
+设置 → 数据管理 → 删除所有对话，会在确认后清空全部本地会话、附件原件和未发送的草稿，停止正在生成的回复并回到新对话。API Key 和其他设置保留，已上传到 API 服务的文件不受影响。
 
-## Development
+## 开发
 
-| Command       | Description                  |
-| ------------- | ---------------------------- |
-| `pnpm dev`    | Start the development server |
-| `pnpm build`  | Build into `dist/`           |
-| `pnpm type`   | Run TypeScript type checks   |
-| `pnpm lint`   | Lint with oxlint             |
-| `pnpm format` | Format with oxfmt            |
+| 命令          | 用途                |
+| ------------- | ------------------- |
+| `pnpm dev`    | 启动开发服务器      |
+| `pnpm build`  | 构建到 `dist/`      |
+| `pnpm type`   | TypeScript 类型检查 |
+| `pnpm lint`   | oxlint 检查         |
+| `pnpm format` | oxfmt 格式化        |
 
-[rspack.config.ts](rspack.config.ts) uses `https://api.deepseek.com` by default. Use `createConfig({ apiOrigin, devServer })` to customize the API origin and development server proxy.
+[rspack.config.ts](rspack.config.ts) 默认连接 `https://api.deepseek.com`。`createConfig({ apiOrigin, devServer })` 支持自定义 API 地址和开发服务器代理。
 
-Chat uses `deepseek-flash` by default through Anthropic-compatible Messages / Files APIs. Speech features use ASR / TTS endpoints. Requests include extensions for search, link reading, titles, and `latest_reminder`, so the configured service must support the corresponding capabilities. Supported attachment formats are determined by server-side validation.
+聊天默认使用 `deepseek-flash`，通过 Anthropic 兼容的 Messages / Files API 通信；语音使用 ASR / TTS 接口。请求使用搜索、链接阅读、标题和 `latest_reminder` 等扩展，接入服务需支持相应能力。附件实际支持的格式以服务端校验为准。
 
 ```text
 src/
-  app/                 Application layout, themes, and global styles
-  components/          Chat, settings, Markdown, and other UI components
-  i18n/                English and Chinese translations
+  app/                 应用布局、主题与全局样式
+  components/          聊天、设置、Markdown 等界面组件
+  i18n/                中英文文案
   services/
-    api/               API requests, SSE, and protocol types
-    chat/              Conversations, message branches, storage, and history import/export
-    markdown/          Markdown parsing, syntax highlighting, and diagrams
-    speech/            Audio recording and read-aloud playback
-  utils/               Shared utilities
+    api/               API 请求、SSE 与协议类型
+    chat/              会话、消息分支、本地存储与历史导入导出
+    markdown/          Markdown 解析、代码高亮与图表
+    speech/            录音与朗读
+  utils/               通用工具
 ```
 
-## License
+## 许可证
 
-[MIT](LICENSE). The build copies the license to `dist/LICENSE`; include it when distributing the app. Third-party dependencies are subject to their own licenses.
+[MIT](LICENSE)。构建会将许可证复制到 `dist/LICENSE`，分发时请一并保留；第三方依赖遵循各自的许可证。
